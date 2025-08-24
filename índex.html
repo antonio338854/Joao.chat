@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>J.B. Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+
+        .chat-container {
+            height: calc(100vh - 4rem);
+            display: flex;
+            flex-direction: column;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .chat-header {
+            background-color: #3b82f6;
+            color: white;
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            background-color: #e5e7eb;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .chat-input-area {
+            background-color: #cbd5e1;
+            padding: 1rem;
+            display: flex;
+            align-items: flex-end;
+            gap: 0.5rem;
+        }
+
+        .message-bubble {
+            padding: 0.75rem 1rem;
+            border-radius: 1.5rem;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .user-message {
+            background-color: #3b82f6;
+            color: white;
+            align-self: flex-end;
+        }
+
+        .ai-message {
+            background-color: #e2e8f0;
+            color: #1f2937;
+            align-self: flex-start;
+        }
+
+        /* Animação para mensagens */
+        .message-enter-active {
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .code-block {
+            background-color: #1f2937;
+            color: #f3f4f6;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            overflow-x: auto;
+            font-family: monospace;
+            white-space: pre-wrap;
+            position: relative;
+            margin-top: 0.5rem;
+        }
+        .code-block code {
+            display: block;
+        }
+        
+        /* Sintaxe de cores simplificada para diferentes linguagens */
+        .language-html .tag { color: #f97316; } /* laranja */
+        .language-html .attribute { color: #60a5fa; } /* azul */
+        .language-html .value { color: #10b981; } /* verde */
+        .language-html .comment { color: #6b7280; } /* cinza */
+
+        .language-js .keyword { color: #f472b6; } /* rosa */
+        .language-js .string { color: #10b981; } /* verde */
+        .language-js .comment { color: #6b7280; } /* cinza */
+        .language-js .function { color: #3b82f6; } /* azul */
+        .language-js .variable { color: #facc15; } /* amarelo */
+
+        .language-py .keyword { color: #3b82f6; } /* azul */
+        .language-py .string { color: #10b981; } /* verde */
+        .language-py .comment { color: #6b7280; } /* cinza */
+        .language-py .function { color: #facc15; } /* amarelo */
+
+        .code-actions {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            display: flex;
+            gap: 0.25rem;
+        }
+        
+        .code-actions button {
+            background-color: rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+        }
+
+        .code-actions button:hover {
+            background-color: rgba(255, 255, 255, 0.4);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background-color: #f3f4f6;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            max-width: 90%;
+            width: 500px;
+        }
+
+        .modal-close {
+            float: right;
+            cursor: pointer;
+            font-size: 1.5rem;
+        }
+
+        .prompt-input {
+            width: 100%;
+            min-height: 100px;
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            border: 1px solid #ccc;
+        }
+
+        .loading-dots span {
+            animation: bounce 1s infinite;
+        }
+        .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        .file-preview img, .file-preview video {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 0.75rem;
+            margin-top: 0.5rem;
+        }
+
+        .html-preview {
+            border: 1px solid #ccc;
+            border-radius: 0.75rem;
+            margin-top: 1rem;
+            width: 100%;
+            height: 300px;
+            background-color: white;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+    <div class="chat-container w-full md:w-3/4 lg:w-1/2 bg-white rounded-xl shadow-xl">
+        
+        <!-- Header -->
+        <div class="chat-header rounded-t-xl px-6 py-4">
+            <h1 class="text-2xl font-bold">J.B.</h1>
+            <div class="flex items-center gap-4">
+                <button id="clearChatBtn" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-full transition-colors duration-200">Limpar Conversa</button>
+                <button id="settingsBtn" class="text-white hover:text-gray-200 focus:outline-none">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.941 3.31.827 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.941 1.543-.827 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.941-3.31-.827-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.941-1.543.827-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Messages -->
+        <div id="chatMessages" class="chat-messages p-4 overflow-y-auto space-y-4">
+            <!-- As mensagens serão inseridas aqui pelo JavaScript -->
+        </div>
+
+        <!-- Input Area -->
+        <div class="chat-input-area p-4 rounded-b-xl flex items-end">
+            <input type="file" id="fileInput" class="hidden" accept="image/*,video/*">
+            <button id="fileBtn" class="bg-gray-300 hover:bg-gray-400 text-gray-800 p-3 rounded-full transition-colors duration-200">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.414a1 1 0 00-1.414-1.414l-6.286 6.286a.5.5 0 00.707.707l5.657-5.657"></path></svg>
+            </button>
+            <textarea id="userInput" class="flex-grow rounded-2xl p-3 border-2 border-gray-300 resize-none focus:outline-none focus:border-blue-500 transition-colors duration-200" rows="1" placeholder="Digite sua mensagem..."></textarea>
+            <button id="sendBtn" class="bg-blue-500 hover:bg-blue-600 text-white p-3 rounded-full transition-colors duration-200">
+                <svg class="w-6 h-6 transform rotate-90" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l.406-.178A.5.5 0 003.5 18H18.5a.5.5 0 00.165-.178l.406.178a1 1 0 001.169-1.409l-7-14z"></path></svg>
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Modal de Configurações -->
+    <div id="settingsModal" class="modal">
+        <div class="modal-content">
+            <span id="closeSettingsModal" class="modal-close">&times;</span>
+            <h2 class="text-2xl font-semibold mb-4">Configurações</h2>
+            <div class="mb-4">
+                <label for="systemPromptInput" class="block font-medium mb-2">Prompt do Sistema:</label>
+                <textarea id="systemPromptInput" class="prompt-input" placeholder="Defina a personalidade ou instruções do chatbot aqui..."></textarea>
+            </div>
+            <button id="savePromptBtn" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-xl transition-colors duration-200">Salvar Configurações</button>
+        </div>
+    </div>
+
+    <!-- Modal de Limpeza de Conversa -->
+    <div id="clearChatModal" class="modal">
+        <div class="modal-content">
+            <span id="closeClearModal" class="modal-close">&times;</span>
+            <h2 class="text-2xl font-semibold mb-4">Confirmar Limpeza</h2>
+            <p>Você tem certeza que deseja limpar toda a conversa? Esta ação é irreversível.</p>
+            <div class="mt-4 flex justify-end gap-2">
+                <button id="cancelClearBtn" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-xl transition-colors duration-200">Cancelar</button>
+                <button id="confirmClearBtn" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-xl transition-colors duration-200">Limpar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Referências para os elementos do DOM
+            const chatMessages = document.getElementById('chatMessages');
+            const userInput = document.getElementById('userInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const settingsBtn = document.getElementById('settingsBtn');
+            const settingsModal = document.getElementById('settingsModal');
+            const closeSettingsModal = document.getElementById('closeSettingsModal');
+            const systemPromptInput = document.getElementById('systemPromptInput');
+            const savePromptBtn = document.getElementById('savePromptBtn');
+            const clearChatBtn = document.getElementById('clearChatBtn');
+            const clearChatModal = document.getElementById('clearChatModal');
+            const closeClearModal = document.getElementById('closeClearModal');
+            const confirmClearBtn = document.getElementById('confirmClearBtn');
+            const cancelClearBtn = document.getElementById('cancelClearBtn');
+            const fileBtn = document.getElementById('fileBtn');
+            const fileInput = document.getElementById('fileInput');
+
+            // Variáveis de estado
+            let chatHistory = [];
+            let systemPrompt = localStorage.getItem('systemPrompt') || "Você é um assistente de IA amigável e útil chamado J.B.";
+            let isLoading = false;
+
+            // Carrega o prompt do sistema salvo
+            systemPromptInput.value = systemPrompt;
+
+            // Função para rolar o chat para o final
+            function scrollToBottom() {
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
+            // Função para adicionar uma mensagem ao chat
+            function addMessage(sender, content, fileUrl = null) {
+                const messageDiv = document.createElement('div');
+                messageDiv.classList.add('message-bubble', 'message-enter-active');
+                
+                if (sender === 'user') {
+                    messageDiv.classList.add('user-message', 'ml-auto');
+                    messageDiv.innerHTML = `<p>${content}</p>`;
+                } else {
+                    messageDiv.classList.add('ai-message', 'mr-auto');
+                    // Renderiza o conteúdo como HTML para permitir formatação e código
+                    messageDiv.innerHTML = `<p>${content}</p>`;
+                }
+
+                if (fileUrl) {
+                    const filePreview = document.createElement('div');
+                    filePreview.classList.add('file-preview');
+                    const fileElement = document.createElement(fileUrl.type);
+                    fileElement.src = fileUrl.url;
+                    fileElement.controls = true;
+                    if (fileUrl.type === 'image') {
+                        fileElement.style.maxWidth = '100%';
+                        fileElement.style.height = 'auto';
+                    }
+                    filePreview.appendChild(fileElement);
+                    messageDiv.appendChild(filePreview);
+                }
+
+                chatMessages.appendChild(messageDiv);
+                scrollToBottom();
+            }
+
+            // Função para adicionar a mensagem do J.B. com destaque de código
+            function addAIBotMessage(text) {
+                const messageDiv = document.createElement('div');
+                messageDiv.classList.add('ai-message', 'message-bubble', 'mr-auto');
+                
+                // Quebra o texto por blocos de código
+                const parts = text.split(/```/);
+                
+                parts.forEach((part, index) => {
+                    if (index % 2 === 1) { // É um bloco de código
+                        const [language, ...codeLines] = part.split('\n');
+                        const code = codeLines.join('\n').trim();
+                        const langClass = `language-${language.trim()}`;
+                        
+                        const codeBlockDiv = document.createElement('div');
+                        codeBlockDiv.classList.add('code-block', langClass);
+                        
+                        const codeElement = document.createElement('code');
+                        codeElement.innerHTML = highlightCode(code, language.trim());
+                        
+                        codeBlockDiv.appendChild(codeElement);
+                        
+                        const actionsDiv = document.createElement('div');
+                        actionsDiv.classList.add('code-actions');
+                        
+                        // Botão de copiar
+                        const copyBtn = document.createElement('button');
+                        copyBtn.textContent = 'Copiar';
+                        copyBtn.onclick = () => copyToClipboard(code);
+                        actionsDiv.appendChild(copyBtn);
+                        
+                        // Botão de executar se for HTML
+                        if (language.trim().toLowerCase() === 'html') {
+                            const runBtn = document.createElement('button');
+                            runBtn.textContent = 'Executar';
+                            runBtn.onclick = () => executeHtml(code, messageDiv);
+                            actionsDiv.appendChild(runBtn);
+                        }
+                        
+                        codeBlockDiv.appendChild(actionsDiv);
+                        messageDiv.appendChild(codeBlockDiv);
+                    } else { // É um texto normal
+                        const textPart = document.createElement('p');
+                        textPart.innerHTML = part.trim().replace(/\n/g, '<br>');
+                        messageDiv.appendChild(textPart);
+                    }
+                });
+
+                chatMessages.appendChild(messageDiv);
+                scrollToBottom();
+            }
+
+            // Função para destacar o código
+            function highlightCode(code, lang) {
+                let highlightedCode = code;
+                
+                if (lang.toLowerCase() === 'html') {
+                    // Destaque para tags, atributos e valores
+                    highlightedCode = highlightedCode.replace(/(&lt;\/?)([a-zA-Z0-9]+)(&gt;)/g, '<span class="tag">$1$2$3</span>');
+                    highlightedCode = highlightedCode.replace(/([a-zA-Z0-9-]+)=(".*?")/g, '<span class="attribute">$1</span>=<span class="value">$2</span>');
+                    highlightedCode = highlightedCode.replace(/<!--.*?-->/g, '<span class="comment">$&</span>');
+                } else if (lang.toLowerCase() === 'js' || lang.toLowerCase() === 'javascript') {
+                    // Destaque para palavras-chave, strings e funções
+                    const keywords = ['const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'new', 'import', 'export'];
+                    keywords.forEach(kw => {
+                        const regex = new RegExp(`\\b${kw}\\b`, 'g');
+                        highlightedCode = highlightedCode.replace(regex, `<span class="keyword">${kw}</span>`);
+                    });
+                    highlightedCode = highlightedCode.replace(/(".*?"|'.*?')/g, '<span class="string">$&</span>');
+                    highlightedCode = highlightedCode.replace(/\b(\w+)\s*\(/g, '<span class="function">$1</span>(');
+                } else if (lang.toLowerCase() === 'py' || lang.toLowerCase() === 'python') {
+                     // Destaque para palavras-chave, strings e funções
+                    const keywords = ['def', 'class', 'import', 'from', 'if', 'else', 'for', 'while', 'return', 'and', 'or', 'not'];
+                    keywords.forEach(kw => {
+                        const regex = new RegExp(`\\b${kw}\\b`, 'g');
+                        highlightedCode = highlightedCode.replace(regex, `<span class="keyword">${kw}</span>`);
+                    });
+                    highlightedCode = highlightedCode.replace(/(".*?"|'.*?')/g, '<span class="string">$&</span>');
+                }
+
+                return highlightedCode;
+            }
+
+            // Função para copiar código para a área de transferência
+            function copyToClipboard(text) {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                } catch (err) {
+                    console.error('Falha ao copiar texto: ', err);
+                }
+                document.body.removeChild(textarea);
+            }
+
+            // Função para executar código HTML em um iframe
+            function executeHtml(code, parentMessage) {
+                const existingIframe = parentMessage.querySelector('.html-preview');
+                if (existingIframe) {
+                    existingIframe.remove();
+                    return;
+                }
+
+                const iframe = document.createElement('iframe');
+                iframe.classList.add('html-preview');
+                iframe.srcdoc = code;
+                parentMessage.appendChild(iframe);
+            }
+
+            // Função para exibir o indicador de carregamento
+            function showLoading() {
+                const loadingDiv = document.createElement('div');
+                loadingDiv.id = 'loadingIndicator';
+                loadingDiv.classList.add('ai-message', 'message-bubble', 'mr-auto');
+                loadingDiv.innerHTML = '<div class="loading-dots flex space-x-1"><span class="w-2 h-2 bg-gray-600 rounded-full"></span><span class="w-2 h-2 bg-gray-600 rounded-full"></span><span class="w-2 h-2 bg-gray-600 rounded-full"></span></div>';
+                chatMessages.appendChild(loadingDiv);
+                scrollToBottom();
+            }
+
+            // Função para remover o indicador de carregamento
+            function hideLoading() {
+                const loadingDiv = document.getElementById('loadingIndicator');
+                if (loadingDiv) {
+                    loadingDiv.remove();
+                }
+            }
+
+            // Manipulador de eventos para o botão de envio
+            sendBtn.addEventListener('click', sendMessage);
+            userInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+
+            // Lógica principal de envio de mensagem
+            async function sendMessage() {
+                const messageText = userInput.value.trim();
+                const file = fileInput.files[0];
+
+                if (!messageText && !file) {
+                    return;
+                }
+
+                // Desativa a entrada e os botões
+                isLoading = true;
+                userInput.value = '';
+                userInput.style.height = 'auto'; // Reseta a altura da textarea
+                sendBtn.disabled = true;
+                fileBtn.disabled = true;
+
+                addMessage('user', messageText);
+                showLoading();
+
+                try {
+                    let parts = [];
+                    // Adiciona o prompt do sistema no início da conversa
+                    if (systemPrompt) {
+                        parts.push({ text: systemPrompt });
+                    }
+                    
+                    // Adiciona o texto da mensagem se houver
+                    if (messageText) {
+                        parts.push({ text: messageText });
+                    }
+
+                    // Se houver um arquivo, processa
+                    if (file) {
+                        const base64Data = await readFileAsBase64(file);
+                        const mimeType = file.type;
+                        if (mimeType.startsWith('image/')) {
+                            addMessage('user', 'Anexo: Imagem', { type: 'image', url: URL.createObjectURL(file) });
+                            parts.push({ inlineData: { mimeType: mimeType, data: base64Data } });
+                        } else if (mimeType.startsWith('video/')) {
+                            addMessage('user', 'Anexo: Vídeo', { type: 'video', url: URL.createObjectURL(file) });
+                            parts.push({ text: 'O usuário enviou um vídeo. Por favor, responda com uma saudação e uma mensagem amigável, já que não posso processar vídeos.' });
+                        } else {
+                            addMessage('user', `Anexo: ${file.name} (${mimeType})`);
+                            parts.push({ text: 'O usuário enviou um arquivo não suportado. Por favor, responda com uma saudação e uma mensagem amigável, já que não posso processar este tipo de arquivo.' });
+                        }
+                    }
+
+                    const payload = {
+                        contents: [{
+                            role: "user",
+                            parts: parts
+                        }],
+                    };
+
+                    const apiKey = "AIzaSyBLOrNMRsqCMM_-lKvnWUEdUQC0Kw7kJJk";
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Erro na API: ${response.statusText}`);
+                    }
+
+                    const result = await response.json();
+                    
+                    let botResponse = "Desculpe, não consegui gerar uma resposta. Tente novamente.";
+
+                    if (result.candidates && result.candidates.length > 0 && result.candidates[0].content && result.candidates[0].content.parts && result.candidates[0].content.parts.length > 0) {
+                        botResponse = result.candidates[0].content.parts[0].text;
+                    }
+
+                    addAIBotMessage(botResponse);
+                    
+                } catch (error) {
+                    console.error('Erro ao enviar mensagem:', error);
+                    addAIBotMessage("Ocorreu um erro ao conectar-se com a IA. Por favor, tente novamente.");
+                } finally {
+                    hideLoading();
+                    isLoading = false;
+                    sendBtn.disabled = false;
+                    fileBtn.disabled = false;
+                    fileInput.value = ''; // Limpa o input de arquivo
+                }
+            }
+            
+            // Função para ler o arquivo como Base64
+            function readFileAsBase64(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const base64String = reader.result.split(',')[1];
+                        resolve(base64String);
+                    };
+                    reader.onerror = (error) => reject(error);
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            // Lógica para o modal de configurações
+            settingsBtn.addEventListener('click', () => {
+                settingsModal.style.display = 'flex';
+            });
+            closeSettingsModal.addEventListener('click', () => {
+                settingsModal.style.display = 'none';
+            });
+            savePromptBtn.addEventListener('click', () => {
+                systemPrompt = systemPromptInput.value.trim();
+                localStorage.setItem('systemPrompt', systemPrompt);
+                settingsModal.style.display = 'none';
+                addMessage('ai', 'Prompt do sistema salvo com sucesso!');
+            });
+            window.addEventListener('click', (e) => {
+                if (e.target == settingsModal) {
+                    settingsModal.style.display = 'none';
+                }
+            });
+
+            // Lógica para o modal de limpar conversa
+            clearChatBtn.addEventListener('click', () => {
+                clearChatModal.style.display = 'flex';
+            });
+            closeClearModal.addEventListener('click', () => {
+                clearChatModal.style.display = 'none';
+            });
+            cancelClearBtn.addEventListener('click', () => {
+                clearChatModal.style.display = 'none';
+            });
+            confirmClearBtn.addEventListener('click', () => {
+                chatMessages.innerHTML = ''; // Limpa as mensagens
+                chatHistory = []; // Limpa o histórico (se implementado)
+                clearChatModal.style.display = 'none';
+                addMessage('ai', 'A conversa foi limpa.');
+            });
+            window.addEventListener('click', (e) => {
+                if (e.target == clearChatModal) {
+                    clearChatModal.style.display = 'none';
+                }
+            });
+
+            // Lógica para input de arquivo
+            fileBtn.addEventListener('click', () => {
+                fileInput.click();
+            });
+
+            // Ajuste automático da altura do textarea
+            userInput.addEventListener('input', () => {
+                userInput.style.height = 'auto';
+                userInput.style.height = userInput.scrollHeight + 'px';
+            });
+        });
+    </script>
+</body>
+</html>
